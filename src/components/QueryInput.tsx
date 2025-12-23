@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, Loader2, Send } from 'lucide-react';
+import { Sparkles, Loader2, Send, Lightbulb } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { AppMode } from '@/lib/types';
 
 interface QueryInputProps {
   onSubmit: (query: string) => void;
   isLoading: boolean;
   disabled: boolean;
+  mode?: AppMode;
 }
 
-export function QueryInput({ onSubmit, isLoading, disabled }: QueryInputProps) {
+export function QueryInput({ onSubmit, isLoading, disabled, mode = 'debate' }: QueryInputProps) {
   const [query, setQuery] = useState('');
 
   const handleSubmit = () => {
@@ -25,6 +27,14 @@ export function QueryInput({ onSubmit, isLoading, disabled }: QueryInputProps) {
     }
   };
 
+  const placeholder = mode === 'ideas' 
+    ? "Ejemplo: Dame ideas para minijuegos de Discord adictivos"
+    : "Ingresa tu query... Ejemplo: Explica quantum computing simple";
+
+  const buttonText = mode === 'ideas' ? 'Generar Ideas' : '¡Lanzar Debate!';
+  const loadingText = mode === 'ideas' ? 'Generating...' : 'Debating...';
+  const Icon = mode === 'ideas' ? Lightbulb : Sparkles;
+
   return (
     <motion.div
       initial={{ y: 20, opacity: 0 }}
@@ -36,7 +46,7 @@ export function QueryInput({ onSubmit, isLoading, disabled }: QueryInputProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ingresa tu query... Ejemplo: Explica quantum computing simple"
+          placeholder={placeholder}
           className="min-h-[140px] bg-card/50 border-border/50 resize-none text-base placeholder:text-muted-foreground/50 pr-4"
           disabled={isLoading}
         />
@@ -53,7 +63,11 @@ export function QueryInput({ onSubmit, isLoading, disabled }: QueryInputProps) {
           className="w-full h-14 text-lg font-bold relative overflow-hidden group"
         >
           <motion.div
-            className="absolute inset-0 bg-gradient-to-r from-primary via-accent to-primary bg-[length:200%_100%]"
+            className={`absolute inset-0 bg-gradient-to-r ${
+              mode === 'ideas' 
+                ? 'from-warning via-accent to-warning' 
+                : 'from-primary via-accent to-primary'
+            } bg-[length:200%_100%]`}
             animate={{ backgroundPosition: isLoading ? ['0%', '100%'] : '0%' }}
             transition={{ duration: 1.5, repeat: isLoading ? Infinity : 0, ease: 'linear' }}
           />
@@ -61,12 +75,12 @@ export function QueryInput({ onSubmit, isLoading, disabled }: QueryInputProps) {
             {isLoading ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" />
-                Debating...
+                {loadingText}
               </>
             ) : (
               <>
-                <Sparkles className="h-5 w-5 group-hover:animate-pulse" />
-                ¡Lanzar Debate!
+                <Icon className="h-5 w-5 group-hover:animate-pulse" />
+                {buttonText}
                 <Send className="h-4 w-4 ml-1" />
               </>
             )}
@@ -76,7 +90,7 @@ export function QueryInput({ onSubmit, isLoading, disabled }: QueryInputProps) {
 
       {disabled && (
         <p className="text-center text-sm text-destructive">
-          Select at least one model to start the debate
+          Select at least one model to start
         </p>
       )}
     </motion.div>

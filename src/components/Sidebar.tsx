@@ -5,6 +5,7 @@ import { Separator } from '@/components/ui/separator';
 import { ApiKeyInput } from './ApiKeyInput';
 import { ModelSelector } from './ModelSelector';
 import { TemperatureSlider } from './TemperatureSlider';
+import { SettingsDialog } from './SettingsDialog';
 import { ApiKeys, ModelId } from '@/lib/types';
 
 interface SidebarProps {
@@ -98,6 +99,16 @@ export function Sidebar({
           <TemperatureSlider
             value={temperature}
             onChange={onTemperatureChange}
+          />
+
+          <Separator className="bg-border/50" />
+
+          {/* Extended Providers Settings */}
+          <SettingsDialog
+            apiKeys={apiKeys}
+            onApiKeyChange={onApiKeyChange}
+            selectedModels={selectedModels}
+            onToggleModel={onToggleModel}
           />
 
           <Button
