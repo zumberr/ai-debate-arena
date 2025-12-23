@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Copy, ThumbsUp, ThumbsDown, Check } from 'lucide-react';
 import { useState } from 'react';
-import { ModelResponse, MODELS } from '@/lib/types';
+import { ModelResponse, ALL_MODELS } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -61,7 +61,7 @@ export function SummaryTable({ responses }: SummaryTableProps) {
             </TableHeader>
             <TableBody>
               {validResponses.map((response) => {
-                const model = MODELS.find(m => m.id === response.modelId);
+                const model = ALL_MODELS.find(m => m.id === response.modelId);
                 return (
                   <TableRow key={response.modelId} className="border-border/50">
                     <TableCell>
