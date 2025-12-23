@@ -562,7 +562,7 @@ const Index = () => {
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={mode === 'ideas' ? "What ideas do you need?" : "Ask something to compare..."}
-                className="flex-1 min-h-[24px] max-h-[200px] bg-transparent border-0 resize-none text-sm placeholder:text-muted-foreground/50 focus-visible:ring-0 p-0"
+                className="flex-1 min-h-[24px] max-h-[200px] bg-transparent border-none resize-none text-sm placeholder:text-muted-foreground/50 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none p-0 shadow-none"
                 rows={1}
               />
               <Button
