@@ -1,4 +1,4 @@
-import { ModelId, ModelResponse, ApiKeys, ModelIdeasResponse, IdeaItem, JudgeResponse, ALL_MODELS } from './types';
+import { ModelId, ModelResponse, ApiKeys, ModelIdeasResponse, JudgeResponse, ALL_MODELS } from './types';
 
 const SYSTEM_PROMPT = `Eres un experto analista. Responde de manera clara y estructurada.
 IMPORTANTE: Tu respuesta DEBE ser un JSON válido con esta estructura exacta:
@@ -46,16 +46,10 @@ Analiza todas las ideas proporcionadas y devuelve SOLO las 10 mejores en formato
 }
 Ordena las top_ideas por score_juez de mayor a menor. Genera 2-3 ideas híbridas combinando las mejores.`;
 
-// Helper to get model name for nexus
-function getNexusModelName(modelId: ModelId): string {
-  switch (modelId) {
-    case 'nexus-gemini': return 'gemini-2.5-flash';
-    case 'nexus-gpt4': return 'gpt-4';
-    case 'nexus-claude': return 'claude-opus-4-5-20251101';
-    case 'nexus-deepseek': return 'deepseek-r1';
-    case 'nexus-llama': return 'llama-3.3-70b-instruct';
-    default: return 'gemini-2.5-flash';
-  }
+// Helper to get the actual API model name
+function getApiModelName(modelId: ModelId): string {
+  const model = ALL_MODELS.find(m => m.id === modelId);
+  return model?.apiModel || modelId;
 }
 
 export async function queryOpenAI(
@@ -185,6 +179,7 @@ export async function queryCerebras(
   query: string,
   apiKey: string,
   temperature: number,
+  modelName: string,
   systemPrompt: string = SYSTEM_PROMPT,
   onStream?: (text: string) => void
 ): Promise<string> {
@@ -195,7 +190,7 @@ export async function queryCerebras(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'llama3.1-8b',
+      model: modelName,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: query }
@@ -216,6 +211,7 @@ export async function queryGroq(
   query: string,
   apiKey: string,
   temperature: number,
+  modelName: string,
   systemPrompt: string = SYSTEM_PROMPT,
   onStream?: (text: string) => void
 ): Promise<string> {
@@ -226,7 +222,7 @@ export async function queryGroq(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'mixtral-8x7b-32768',
+      model: modelName,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: query }
@@ -247,6 +243,7 @@ export async function queryModelScope(
   query: string,
   apiKey: string,
   temperature: number,
+  modelName: string,
   systemPrompt: string = SYSTEM_PROMPT,
   onStream?: (text: string) => void
 ): Promise<string> {
@@ -257,7 +254,7 @@ export async function queryModelScope(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'qwen-turbo',
+      model: modelName,
       input: {
         messages: [
           { role: 'system', content: systemPrompt },
@@ -442,7 +439,6 @@ async function streamOllamaResponse(
 
 function parseModelResponse(text: string): Partial<ModelResponse> {
   try {
-    // Try to extract JSON from the response
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
@@ -517,6 +513,8 @@ async function queryModelRaw(
   systemPrompt: string,
   onStream?: (text: string) => void
 ): Promise<string> {
+  const apiModelName = getApiModelName(modelId);
+  
   switch (modelId) {
     case 'gpt-4o-mini':
       if (!apiKeys.openai) throw new Error('OpenAI API key required');
@@ -529,25 +527,37 @@ async function queryModelRaw(
       return queryXAI(query, apiKeys.xai, temperature, systemPrompt, onStream);
     case 'ollama-local':
       return queryOllama(query, temperature, systemPrompt, onStream);
+    
+    // Cerebras models
     case 'cerebras-llama':
+    case 'cerebras-glm':
+    case 'cerebras-qwen':
       if (!apiKeys.cerebras) throw new Error('Cerebras API key required');
-      return queryCerebras(query, apiKeys.cerebras, temperature, systemPrompt, onStream);
+      return queryCerebras(query, apiKeys.cerebras, temperature, apiModelName, systemPrompt, onStream);
+    
+    // Groq models
     case 'groq-mixtral':
+    case 'groq-kimi':
+    case 'groq-gpt-oss':
       if (!apiKeys.groq) throw new Error('Groq API key required');
-      return queryGroq(query, apiKeys.groq, temperature, systemPrompt, onStream);
+      return queryGroq(query, apiKeys.groq, temperature, apiModelName, systemPrompt, onStream);
+    
+    // ModelScope models
     case 'modelscope-qwen':
+    case 'modelscope-mimo':
       if (!apiKeys.modelscope) throw new Error('ModelScope API key required');
-      return queryModelScope(query, apiKeys.modelscope, temperature, systemPrompt, onStream);
+      return queryModelScope(query, apiKeys.modelscope, temperature, apiModelName, systemPrompt, onStream);
+    
+    // Gemini REST (no key)
     case 'gemini-rest':
       return queryGeminiRest(query, systemPrompt, onStream);
-    case 'nexus-gemini':
-    case 'nexus-gpt4':
-    case 'nexus-claude':
-    case 'nexus-deepseek':
-    case 'nexus-llama':
-      if (!apiKeys.nexus) throw new Error('Nexus API key required');
-      return queryNexus(query, apiKeys.nexus, getNexusModelName(modelId), systemPrompt, onStream);
+    
+    // All Nexus models
     default:
+      if (modelId.startsWith('nexus-')) {
+        if (!apiKeys.nexus) throw new Error('Nexus API key required');
+        return queryNexus(query, apiKeys.nexus, apiModelName, systemPrompt, onStream);
+      }
       throw new Error('Unknown model');
   }
 }
