@@ -247,32 +247,56 @@ export async function queryModelScope(
   systemPrompt: string = SYSTEM_PROMPT,
   onStream?: (text: string) => void
 ): Promise<string> {
-  const response = await fetch('https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: modelName,
-      input: {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
+
+  try {
+    // ModelScope usa API compatible con OpenAI
+    const response = await fetch('https://api-inference.modelscope.cn/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: modelName,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: query }
-        ]
-      },
-      parameters: { temperature },
-    }),
-  });
+        ],
+        temperature,
+        stream: false
+      }),
+      signal: controller.signal
+    });
 
-  if (!response.ok) {
-    throw new Error(`ModelScope API error: ${response.status}`);
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => '');
+      throw new Error(`ModelScope API error: ${response.status} - ${errorText.substring(0, 100)}`);
+    }
+
+    const data = await response.json();
+    
+    // Formato OpenAI compatible
+    const text = data?.choices?.[0]?.message?.content 
+      || data?.output?.text 
+      || '';
+    
+    if (!text) {
+      throw new Error('No response from ModelScope');
+    }
+    
+    onStream?.(text);
+    return text;
+  } catch (error) {
+    clearTimeout(timeoutId);
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('ModelScope timeout (60s)');
+    }
+    throw error;
   }
-
-  const data = await response.json();
-  const text = data.output?.text || JSON.stringify(data);
-  onStream?.(text);
-  return text;
 }
 
 export async function queryGeminiRest(

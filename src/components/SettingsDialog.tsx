@@ -183,7 +183,7 @@ export function SettingsDialog({
               </div>
             ))}
 
-            {/* Nexus - Special with search */}
+            {/* Nexus - Con lista directa y scroll visible */}
             <div className="border border-border/50 rounded-lg overflow-hidden">
               <button
                 onClick={() => toggleProvider('nexus')}
@@ -195,6 +195,11 @@ export function SettingsDialog({
                     <span className="text-xs bg-accent/20 text-accent px-2 py-0.5 rounded-full">
                       {NEXUS_MODELS.length} models
                     </span>
+                    {selectedModels.filter(id => id.startsWith('nexus-')).length > 0 && (
+                      <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full">
+                        {selectedModels.filter(id => id.startsWith('nexus-')).length} selected
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground">Multi-model gateway - GPT, Claude, Gemini, DeepSeek, Llama & more</p>
                 </div>
@@ -232,67 +237,75 @@ export function SettingsDialog({
 
                       <Separator className="bg-border/30" />
 
-                      {/* Search box for Nexus models */}
+                      {/* Search opcional - colapsado */}
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
-                          placeholder="Search models... (e.g. Claude, GPT, Vision, Code)"
+                          placeholder="Filter models..."
                           value={nexusSearch}
                           onChange={(e) => setNexusSearch(e.target.value)}
-                          className="pl-9 bg-secondary/30"
+                          className="pl-9 bg-secondary/30 h-8 text-sm"
                         />
                       </div>
 
-                      <div className="text-xs text-muted-foreground">
-                        {filteredNexusModels.length} models found
-                        {selectedModels.filter(id => id.startsWith('nexus-')).length > 0 && (
-                          <span className="text-primary ml-2">
-                            ({selectedModels.filter(id => id.startsWith('nexus-')).length} selected)
-                          </span>
-                        )}
-                      </div>
-
-                      <ScrollArea className="h-[300px]">
-                        <div className="space-y-2 pr-3">
-                          {filteredNexusModels.map((model) => {
-                            const isSelected = selectedModels.includes(model.id);
-                            return (
-                              <div
-                                key={model.id}
-                                onClick={() => onToggleModel(model.id)}
-                                className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-all ${
-                                  isSelected
-                                    ? 'bg-primary/10 border border-primary/30'
-                                    : 'bg-secondary/20 border border-transparent hover:bg-secondary/40'
-                                }`}
-                              >
-                                <Checkbox
-                                  checked={isSelected}
-                                  onCheckedChange={() => onToggleModel(model.id)}
-                                  className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-                                />
-                                <div 
-                                  className="h-2 w-2 rounded-full flex-shrink-0"
-                                  style={{ backgroundColor: model.color }}
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium truncate">{model.name}</p>
-                                  <div className="flex items-center gap-1 flex-wrap">
-                                    {model.tags?.map(tag => (
-                                      <span 
-                                        key={tag} 
-                                        className="text-[10px] bg-secondary/50 px-1.5 py-0.5 rounded text-muted-foreground"
-                                      >
-                                        {tag}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
+                      {/* Lista directa con scroll visible - agrupada por proveedor */}
+                      <div className="h-[400px] overflow-y-auto border rounded-lg bg-secondary/10 scrollbar-thin scrollbar-thumb-primary/30 scrollbar-track-secondary/20">
+                        {/* Agrupar modelos por tags */}
+                        {(() => {
+                          const groups: Record<string, typeof filteredNexusModels> = {};
+                          filteredNexusModels.forEach(model => {
+                            const group = model.tags?.[0] || 'Other';
+                            if (!groups[group]) groups[group] = [];
+                            groups[group].push(model);
+                          });
+                          
+                          return Object.entries(groups).map(([groupName, models]) => (
+                            <div key={groupName}>
+                              <div className="px-3 py-1.5 bg-secondary/60 sticky top-0 z-10 border-b border-border/30">
+                                <span className="text-xs font-semibold text-foreground/80">{groupName}</span>
+                                <span className="text-xs text-muted-foreground ml-2">({models.length})</span>
                               </div>
-                            );
-                          })}
-                        </div>
-                      </ScrollArea>
+                              <div className="p-2 space-y-1">
+                                {models.map((model) => {
+                                  const isSelected = selectedModels.includes(model.id);
+                                  return (
+                                    <div
+                                      key={model.id}
+                                      onClick={() => onToggleModel(model.id)}
+                                      className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-all ${
+                                        isSelected
+                                          ? 'bg-primary/15 border border-primary/40'
+                                          : 'bg-background/50 border border-transparent hover:bg-secondary/50'
+                                      }`}
+                                    >
+                                      <Checkbox
+                                        checked={isSelected}
+                                        onCheckedChange={() => onToggleModel(model.id)}
+                                        className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                                      />
+                                      <div 
+                                        className="h-2.5 w-2.5 rounded-full flex-shrink-0"
+                                        style={{ backgroundColor: model.color }}
+                                      />
+                                      <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-medium truncate">{model.name}</p>
+                                      </div>
+                                      {model.tags?.slice(1).map(tag => (
+                                        <span 
+                                          key={tag} 
+                                          className="text-[10px] bg-secondary/70 px-1.5 py-0.5 rounded text-muted-foreground"
+                                        >
+                                          {tag}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ));
+                        })()}
+                      </div>
                     </div>
                   </motion.div>
                 )}
