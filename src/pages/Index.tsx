@@ -8,6 +8,7 @@ import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ModeToggle } from '@/components/ModeToggle';
 import { IdeasModelCard } from '@/components/IdeasModelCard';
 import { TopIdeasTable } from '@/components/TopIdeasTable';
+import { SettingsDialog } from '@/components/SettingsDialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -465,18 +466,20 @@ const Index = () => {
                           {MODELS.map(model => {
                             const isSelected = selectedModels.includes(model.id);
                             return (
-                              <div
+                              <label
                                 key={model.id}
-                                onClick={() => handleToggleModel(model.id)}
                                 className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${
                                   isSelected ? 'bg-primary/10' : 'hover:bg-secondary/50'
                                 }`}
                               >
-                                <Checkbox checked={isSelected} />
+                                <Checkbox 
+                                  checked={isSelected} 
+                                  onCheckedChange={() => handleToggleModel(model.id)}
+                                />
                                 <span>{model.icon}</span>
                                 <span className="text-sm flex-1">{model.name}</span>
                                 <div className="h-2 w-2 rounded-full" style={{ backgroundColor: model.color }} />
-                              </div>
+                              </label>
                             );
                           })}
                         </div>
@@ -491,14 +494,16 @@ const Index = () => {
                             {models.map(model => {
                               const isSelected = selectedModels.includes(model.id);
                               return (
-                                <div
+                                <label
                                   key={model.id}
-                                  onClick={() => handleToggleModel(model.id)}
                                   className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${
                                     isSelected ? 'bg-primary/10' : 'hover:bg-secondary/50'
                                   }`}
                                 >
-                                  <Checkbox checked={isSelected} />
+                                  <Checkbox 
+                                    checked={isSelected} 
+                                    onCheckedChange={() => handleToggleModel(model.id)}
+                                  />
                                   <div className="h-2 w-2 rounded-full" style={{ backgroundColor: model.color }} />
                                   <span className="text-sm flex-1">{model.name}</span>
                                   {model.tags?.slice(1).map(tag => (
@@ -506,12 +511,22 @@ const Index = () => {
                                       {tag}
                                     </span>
                                   ))}
-                                </div>
+                                </label>
                               );
                             })}
                           </div>
                         </div>
                       ))}
+
+                      {/* More Providers button */}
+                      <div className="border-t border-border/40 pt-3 mt-3">
+                        <SettingsDialog
+                          apiKeys={apiKeys}
+                          onApiKeyChange={handleApiKeyChange}
+                          selectedModels={selectedModels}
+                          onToggleModel={handleToggleModel}
+                        />
+                      </div>
                     </div>
                   </ScrollArea>
                 </PopoverContent>
