@@ -1,9 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Copy, Check, Sparkles, Lightbulb, Rocket } from 'lucide-react';
-import { Header } from '@/components/Header';
-import { Sidebar } from '@/components/Sidebar';
-import { QueryInput } from '@/components/QueryInput';
+import { Copy, Check, Sparkles, Lightbulb, Settings2, ChevronDown, Send, Loader2, Plus } from 'lucide-react';
 import { AggregatedResult } from '@/components/AggregatedResult';
 import { ModelResultCard } from '@/components/ModelResultCard';
 import { SummaryTable } from '@/components/SummaryTable';
@@ -12,10 +9,16 @@ import { ModeToggle } from '@/components/ModeToggle';
 import { IdeasModelCard } from '@/components/IdeasModelCard';
 import { TopIdeasTable } from '@/components/TopIdeasTable';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
-import { ApiKeys, ModelId, ModelResponse, AppMode, ModelIdeasResponse, JudgeResponse } from '@/lib/types';
+import { ApiKeys, ModelId, ModelResponse, AppMode, ModelIdeasResponse, JudgeResponse, ALL_MODELS, MODELS, NEXUS_MODELS } from '@/lib/types';
 import { queryModel, queryModelForIdeas, queryJudge } from '@/lib/llm-api';
 import { toast } from 'sonner';
+import { ApiKeyInput } from '@/components/ApiKeyInput';
+import { Checkbox } from '@/components/ui/checkbox';
+import { TemperatureSlider } from '@/components/TemperatureSlider';
 
 const Index = () => {
   const [apiKeys, setApiKeys] = useLocalStorage<ApiKeys>('llm-debate-keys', {
@@ -29,8 +32,9 @@ const Index = () => {
   });
   const [selectedModels, setSelectedModels] = useLocalStorage<ModelId[]>('llm-debate-models', []);
   const [temperature, setTemperature] = useLocalStorage('llm-debate-temp', 0.7);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mode, setMode] = useLocalStorage<AppMode>('llm-debate-mode', 'debate');
+  const [query, setQuery] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   
   // Debate mode state
   const [isLoading, setIsLoading] = useState(false);
@@ -47,11 +51,6 @@ const Index = () => {
     setApiKeys(prev => ({ ...prev, [provider]: value }));
   };
 
-  const handleClearKeys = () => {
-    setApiKeys({ openai: '', anthropic: '', xai: '', cerebras: '', groq: '', modelscope: '', nexus: '' });
-    toast.success('All API keys cleared');
-  };
-
   const handleToggleModel = (modelId: ModelId) => {
     setSelectedModels(prev =>
       prev.includes(modelId)
@@ -60,10 +59,18 @@ const Index = () => {
     );
   };
 
+  // Auto-resize textarea
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 200) + 'px';
+    }
+  }, [query]);
+
   // Debate Mode Handler
-  const handleDebateSubmit = useCallback(async (query: string) => {
-    if (selectedModels.length === 0) {
-      toast.error('Please select at least one model');
+  const handleDebateSubmit = useCallback(async () => {
+    if (!query.trim() || selectedModels.length === 0) {
+      if (selectedModels.length === 0) toast.error('Select at least one model');
       return;
     }
 
@@ -112,12 +119,12 @@ const Index = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedModels, apiKeys, temperature]);
+  }, [query, selectedModels, apiKeys, temperature]);
 
   // Ideas Mode Handler
-  const handleIdeasSubmit = useCallback(async (query: string) => {
-    if (selectedModels.length === 0) {
-      toast.error('Please select at least one model');
+  const handleIdeasSubmit = useCallback(async () => {
+    if (!query.trim() || selectedModels.length === 0) {
+      if (selectedModels.length === 0) toast.error('Select at least one model');
       return;
     }
 
@@ -191,9 +198,16 @@ const Index = () => {
       setIsLoading(false);
       setIsJudging(false);
     }
-  }, [selectedModels, apiKeys, temperature]);
+  }, [query, selectedModels, apiKeys, temperature]);
 
   const handleSubmit = mode === 'debate' ? handleDebateSubmit : handleIdeasSubmit;
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
 
   const handleCopyAll = async () => {
     const validResponses = responses.filter(r => !r.error);
@@ -213,71 +227,78 @@ const Index = () => {
   const completedIdeasResponses = ideasResponses.filter(r => !r.loading);
   const hasIdeasResults = completedIdeasResponses.length > 0;
 
+  const hasResults = mode === 'debate' ? hasDebateResults : hasIdeasResults;
+
+  // Group Nexus models by first tag
+  const nexusGroups: Record<string, typeof NEXUS_MODELS> = {};
+  NEXUS_MODELS.forEach(model => {
+    const group = model.tags?.[0] || 'Other';
+    if (!nexusGroups[group]) nexusGroups[group] = [];
+    nexusGroups[group].push(model);
+  });
+
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* Animated background mesh */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="mesh-bg absolute inset-0" />
-        <motion.div 
-          className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-primary/10 rounded-full blur-[120px]"
-          animate={{ 
-            x: [0, 100, 0],
-            y: [0, 50, 0],
-          }}
-          transition={{ duration: 20, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        <motion.div 
-          className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-accent/10 rounded-full blur-[100px]"
-          animate={{ 
-            x: [0, -80, 0],
-            y: [0, -60, 0],
-          }}
-          transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        <motion.div 
-          className="absolute top-[30%] right-[20%] w-[400px] h-[400px] bg-warning/5 rounded-full blur-[80px]"
-          animate={{ 
-            scale: [1, 1.2, 1],
-            opacity: [0.3, 0.5, 0.3],
-          }}
-          transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      </div>
+    <div className="min-h-screen bg-background flex flex-col">
+      {/* Header - minimal */}
+      <header className="border-b border-border/40 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+            <Sparkles className="h-4 w-4 text-primary" />
+          </div>
+          <span className="font-semibold text-foreground">LLM Debate</span>
+        </div>
 
-      <Sidebar
-        apiKeys={apiKeys}
-        onApiKeyChange={handleApiKeyChange}
-        onClearKeys={handleClearKeys}
-        selectedModels={selectedModels}
-        onToggleModel={handleToggleModel}
-        temperature={temperature}
-        onTemperatureChange={setTemperature}
-        isCollapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-      />
+        <div className="flex items-center gap-2">
+          <ModeToggle mode={mode} onChange={setMode} />
+          
+          {/* Settings Popover */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-9 w-9">
+                <Settings2 className="h-4 w-4" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-80 p-4" align="end">
+              <div className="space-y-4">
+                <h4 className="font-medium text-sm">API Keys</h4>
+                <div className="space-y-3">
+                  <ApiKeyInput
+                    label="OpenAI"
+                    value={apiKeys.openai}
+                    onChange={(v) => handleApiKeyChange('openai', v)}
+                    placeholder="sk-..."
+                  />
+                  <ApiKeyInput
+                    label="Anthropic"
+                    value={apiKeys.anthropic}
+                    onChange={(v) => handleApiKeyChange('anthropic', v)}
+                    placeholder="sk-ant-..."
+                  />
+                  <ApiKeyInput
+                    label="xAI"
+                    value={apiKeys.xai}
+                    onChange={(v) => handleApiKeyChange('xai', v)}
+                    placeholder="xai-..."
+                  />
+                  <ApiKeyInput
+                    label="Nexus"
+                    value={apiKeys.nexus}
+                    onChange={(v) => handleApiKeyChange('nexus', v)}
+                    placeholder="sk_..."
+                  />
+                </div>
+                <TemperatureSlider value={temperature} onChange={setTemperature} />
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+      </header>
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <Header />
-
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto">
-          <div className="max-w-4xl mx-auto space-y-8">
-            {/* Mode Toggle */}
-            <motion.div 
-              className="flex justify-center"
-              initial={{ y: -20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.1 }}
-            >
-              <ModeToggle mode={mode} onChange={setMode} />
-            </motion.div>
-
-            <QueryInput
-              onSubmit={handleSubmit}
-              isLoading={isLoading}
-              disabled={selectedModels.length === 0}
-              mode={mode}
-            />
-
+      {/* Main content */}
+      <div className="flex-1 flex flex-col">
+        {/* Results area - scrollable */}
+        <ScrollArea className="flex-1">
+          <div className="max-w-3xl mx-auto px-4 py-6">
             <AnimatePresence mode="wait">
               {/* DEBATE MODE RESULTS */}
               {mode === 'debate' && (
@@ -298,27 +319,22 @@ const Index = () => {
                       key="results"
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="space-y-8"
+                      className="space-y-6"
                     >
                       <AggregatedResult responses={completedResponses} />
 
                       <div className="flex items-center justify-between">
-                        <h2 className="text-lg font-bold flex items-center gap-2">
-                          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                            <Sparkles className="h-4 w-4 text-primary" />
-                          </div>
-                          Individual Responses
-                        </h2>
+                        <h2 className="text-sm font-medium text-muted-foreground">Individual Responses</h2>
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
                           onClick={handleCopyAll}
-                          className="gap-2 rounded-xl"
+                          className="gap-2 h-8 text-xs"
                         >
                           {copiedAll ? (
-                            <Check className="h-4 w-4 text-success" />
+                            <Check className="h-3 w-3 text-success" />
                           ) : (
-                            <Copy className="h-4 w-4" />
+                            <Copy className="h-3 w-3" />
                           )}
                           Copy All
                         </Button>
@@ -346,21 +362,13 @@ const Index = () => {
 
                   {!isLoading && !hasDebateResults && (
                     <motion.div
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
                       className="text-center py-20"
                     >
-                      <motion.div 
-                        className="relative inline-flex items-center justify-center h-24 w-24 rounded-3xl bg-gradient-to-br from-primary/20 to-accent/20 mb-6"
-                        animate={{ y: [0, -10, 0] }}
-                        transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-                      >
-                        <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-primary to-accent opacity-20 blur-xl" />
-                        <Rocket className="h-12 w-12 text-primary relative" />
-                      </motion.div>
-                      <h3 className="text-2xl font-bold mb-3 gradient-text">Ready to Debate</h3>
-                      <p className="text-muted-foreground max-w-md mx-auto text-base">
-                        Select your models, configure API keys, and enter a query to start comparing AI responses.
+                      <h2 className="text-2xl font-semibold mb-2">What would you like to compare?</h2>
+                      <p className="text-muted-foreground text-sm">
+                        Select models below and ask a question to compare their responses.
                       </p>
                     </motion.div>
                   )}
@@ -386,13 +394,11 @@ const Index = () => {
                       key="ideas-results"
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="space-y-8"
+                      className="space-y-6"
                     >
                       <div className="space-y-4">
-                        <h2 className="text-lg font-bold flex items-center gap-2">
-                          <div className="h-8 w-8 rounded-lg bg-warning/10 flex items-center justify-center">
-                            <Lightbulb className="h-4 w-4 text-warning" />
-                          </div>
+                        <h2 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                          <Lightbulb className="h-4 w-4" />
                           Ideas by Model
                         </h2>
                         {ideasResponses.map((response, index) => (
@@ -420,21 +426,13 @@ const Index = () => {
 
                   {!isLoading && !hasIdeasResults && (
                     <motion.div
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
                       className="text-center py-20"
                     >
-                      <motion.div 
-                        className="relative inline-flex items-center justify-center h-24 w-24 rounded-3xl bg-gradient-to-br from-warning/20 to-primary/20 mb-6"
-                        animate={{ rotate: [0, 5, -5, 0] }}
-                        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                      >
-                        <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-warning to-primary opacity-20 blur-xl" />
-                        <Lightbulb className="h-12 w-12 text-warning relative" />
-                      </motion.div>
-                      <h3 className="text-2xl font-bold mb-3 gradient-text-warm">Ideas Mode</h3>
-                      <p className="text-muted-foreground max-w-md mx-auto text-base">
-                        Generate creative ideas from multiple AI models and let a judge rank the best ones.
+                      <h2 className="text-2xl font-semibold mb-2">Generate Ideas</h2>
+                      <p className="text-muted-foreground text-sm">
+                        Ask for ideas and multiple AI models will brainstorm for you.
                       </p>
                     </motion.div>
                   )}
@@ -442,7 +440,135 @@ const Index = () => {
               )}
             </AnimatePresence>
           </div>
-        </main>
+        </ScrollArea>
+
+        {/* Input area - fixed at bottom, Claude/ChatGPT style */}
+        <div className="border-t border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="max-w-3xl mx-auto px-4 py-4">
+            {/* Model selector - horizontal pills */}
+            <div className="mb-3">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-8 gap-2 text-xs">
+                    <Plus className="h-3 w-3" />
+                    {selectedModels.length > 0 ? `${selectedModels.length} models` : 'Select models'}
+                    <ChevronDown className="h-3 w-3" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[500px] p-0" align="start">
+                  <ScrollArea className="h-[400px]">
+                    <div className="p-3">
+                      {/* Primary models */}
+                      <div className="mb-4">
+                        <p className="text-xs font-medium text-muted-foreground mb-2 px-1">Primary</p>
+                        <div className="space-y-1">
+                          {MODELS.map(model => {
+                            const isSelected = selectedModels.includes(model.id);
+                            return (
+                              <div
+                                key={model.id}
+                                onClick={() => handleToggleModel(model.id)}
+                                className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${
+                                  isSelected ? 'bg-primary/10' : 'hover:bg-secondary/50'
+                                }`}
+                              >
+                                <Checkbox checked={isSelected} />
+                                <span>{model.icon}</span>
+                                <span className="text-sm flex-1">{model.name}</span>
+                                <div className="h-2 w-2 rounded-full" style={{ backgroundColor: model.color }} />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Nexus models - grouped */}
+                      <p className="text-xs font-medium text-muted-foreground mb-2 px-1">Nexus Models</p>
+                      {Object.entries(nexusGroups).map(([group, models]) => (
+                        <div key={group} className="mb-3">
+                          <p className="text-xs text-muted-foreground/70 mb-1 px-1">{group}</p>
+                          <div className="space-y-0.5">
+                            {models.map(model => {
+                              const isSelected = selectedModels.includes(model.id);
+                              return (
+                                <div
+                                  key={model.id}
+                                  onClick={() => handleToggleModel(model.id)}
+                                  className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${
+                                    isSelected ? 'bg-primary/10' : 'hover:bg-secondary/50'
+                                  }`}
+                                >
+                                  <Checkbox checked={isSelected} />
+                                  <div className="h-2 w-2 rounded-full" style={{ backgroundColor: model.color }} />
+                                  <span className="text-sm flex-1">{model.name}</span>
+                                  {model.tags?.slice(1).map(tag => (
+                                    <span key={tag} className="text-[10px] bg-secondary px-1.5 py-0.5 rounded text-muted-foreground">
+                                      {tag}
+                                    </span>
+                                  ))}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </PopoverContent>
+              </Popover>
+
+              {/* Selected models as pills */}
+              {selectedModels.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {selectedModels.map(id => {
+                    const model = ALL_MODELS.find(m => m.id === id);
+                    if (!model) return null;
+                    return (
+                      <span
+                        key={id}
+                        onClick={() => handleToggleModel(id)}
+                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-secondary/50 text-xs cursor-pointer hover:bg-secondary/80 transition-colors"
+                      >
+                        <div className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: model.color }} />
+                        {model.name}
+                        <span className="text-muted-foreground hover:text-foreground">×</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Input */}
+            <div className="relative flex items-end gap-2 bg-secondary/30 rounded-2xl border border-border/50 p-3 focus-within:border-primary/50 transition-colors">
+              <Textarea
+                ref={textareaRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={mode === 'ideas' ? "What ideas do you need?" : "Ask something to compare..."}
+                className="flex-1 min-h-[24px] max-h-[200px] bg-transparent border-0 resize-none text-sm placeholder:text-muted-foreground/50 focus-visible:ring-0 p-0"
+                rows={1}
+              />
+              <Button
+                size="icon"
+                onClick={handleSubmit}
+                disabled={!query.trim() || isLoading || selectedModels.length === 0}
+                className="h-8 w-8 rounded-lg shrink-0"
+              >
+                {isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+            
+            <p className="text-[10px] text-muted-foreground/50 text-center mt-2">
+              Press Enter to send · Shift+Enter for new line
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -6,68 +6,99 @@
 
 @layer base {
   :root {
-    --background: 230 25% 7%;
-    --foreground: 0 0% 98%;
+    --background: 0 0% 100%;
+    --foreground: 0 0% 9%;
 
-    --card: 230 25% 10%;
-    --card-foreground: 0 0% 98%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 9%;
 
-    --popover: 230 25% 12%;
-    --popover-foreground: 0 0% 98%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 9%;
 
-    --primary: 262 83% 58%;
+    --primary: 222 47% 11%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 230 25% 15%;
-    --secondary-foreground: 0 0% 98%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 0 0% 9%;
 
-    --muted: 230 20% 18%;
-    --muted-foreground: 230 10% 55%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
 
-    --accent: 172 66% 50%;
-    --accent-foreground: 230 25% 7%;
+    --accent: 220 14% 96%;
+    --accent-foreground: 0 0% 9%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
     --success: 142 76% 36%;
     --success-foreground: 0 0% 100%;
 
     --warning: 38 92% 50%;
-    --warning-foreground: 230 25% 7%;
+    --warning-foreground: 0 0% 9%;
 
-    --border: 230 20% 18%;
-    --input: 230 20% 18%;
-    --ring: 262 83% 58%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 222 47% 11%;
 
-    --radius: 1rem;
+    --radius: 0.75rem;
 
-    --sidebar-background: 230 25% 5%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 262 83% 58%;
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 0 0% 9%;
+    --sidebar-primary: 222 47% 11%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 230 25% 12%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 230 20% 15%;
-    --sidebar-ring: 262 83% 58%;
+    --sidebar-accent: 220 14% 96%;
+    --sidebar-accent-foreground: 0 0% 9%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 222 47% 11%;
 
     /* Custom gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(262 83% 58%), hsl(172 66% 50%));
-    --gradient-warm: linear-gradient(135deg, hsl(330 80% 55%), hsl(262 83% 58%));
+    --gradient-primary: linear-gradient(135deg, hsl(222 47% 11%), hsl(220 9% 46%));
+    --gradient-warm: linear-gradient(135deg, hsl(38 92% 50%), hsl(0 84% 60%));
     --gradient-cool: linear-gradient(135deg, hsl(200 90% 50%), hsl(172 66% 50%));
     --gradient-sunset: linear-gradient(135deg, hsl(38 92% 50%), hsl(330 80% 55%));
-    --gradient-mesh: radial-gradient(at 40% 20%, hsl(262 83% 58% / 0.15) 0px, transparent 50%), radial-gradient(at 80% 0%, hsl(172 66% 50% / 0.1) 0px, transparent 50%), radial-gradient(at 0% 50%, hsl(330 80% 55% / 0.1) 0px, transparent 50%), radial-gradient(at 80% 50%, hsl(200 90% 50% / 0.1) 0px, transparent 50%), radial-gradient(at 0% 100%, hsl(262 83% 58% / 0.1) 0px, transparent 50%);
+    --gradient-mesh: none;
     
     /* Score colors */
     --score-high: 142 76% 36%;
     --score-medium: 38 92% 50%;
-    --score-low: 0 72% 51%;
+    --score-low: 0 84% 60%;
 
     /* Shadows */
-    --shadow-glow: 0 0 60px hsl(262 83% 58% / 0.25);
-    --shadow-glow-accent: 0 0 60px hsl(172 66% 50% / 0.2);
-    --shadow-card: 0 8px 32px hsl(230 25% 3% / 0.5);
-    --shadow-float: 0 20px 40px hsl(230 25% 3% / 0.4);
+    --shadow-glow: 0 1px 3px hsl(0 0% 0% / 0.1);
+    --shadow-glow-accent: 0 1px 3px hsl(0 0% 0% / 0.1);
+    --shadow-card: 0 1px 3px hsl(0 0% 0% / 0.1);
+    --shadow-float: 0 4px 12px hsl(0 0% 0% / 0.15);
+  }
+
+  .dark {
+    --background: 0 0% 7%;
+    --foreground: 0 0% 98%;
+
+    --card: 0 0% 10%;
+    --card-foreground: 0 0% 98%;
+
+    --popover: 0 0% 10%;
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 9%;
+
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 64%;
+
+    --accent: 0 0% 15%;
+    --accent-foreground: 0 0% 98%;
+
+    --border: 0 0% 18%;
+    --input: 0 0% 18%;
+    --ring: 0 0% 98%;
+
+    --shadow-glow: 0 1px 3px hsl(0 0% 0% / 0.3);
+    --shadow-card: 0 2px 8px hsl(0 0% 0% / 0.4);
+    --shadow-float: 0 8px 24px hsl(0 0% 0% / 0.5);
   }
 
   .dark {
