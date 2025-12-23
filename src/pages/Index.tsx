@@ -19,6 +19,10 @@ const Index = () => {
     openai: '',
     anthropic: '',
     xai: '',
+    cerebras: '',
+    groq: '',
+    modelscope: '',
+    nexus: '',
   });
   const [selectedModels, setSelectedModels] = useLocalStorage<ModelId[]>('llm-debate-models', []);
   const [temperature, setTemperature] = useLocalStorage('llm-debate-temp', 0.7);
@@ -34,7 +38,7 @@ const Index = () => {
   };
 
   const handleClearKeys = () => {
-    setApiKeys({ openai: '', anthropic: '', xai: '' });
+    setApiKeys({ openai: '', anthropic: '', xai: '', cerebras: '', groq: '', modelscope: '', nexus: '' });
     toast.success('All API keys cleared');
   };
 
