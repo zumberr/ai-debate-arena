@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Copy, Check, Sparkles, Lightbulb } from 'lucide-react';
+import { Copy, Check, Sparkles, Lightbulb, Rocket } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Sidebar } from '@/components/Sidebar';
 import { QueryInput } from '@/components/QueryInput';
@@ -167,11 +167,9 @@ const Index = () => {
 
       toast.success('Ideas generated!');
 
-      // Now call the judge
       if (successfulResults.length > 0) {
         setIsJudging(true);
         
-        // Combine all ideas for the judge
         const allIdeas = successfulResults.flatMap(response =>
           response.ideas.map(idea => ({
             titulo: idea.titulo,
@@ -181,7 +179,6 @@ const Index = () => {
           }))
         );
 
-        // Use the first available model as judge
         const judgeModel = selectedModels[0];
         const judgeResult = await queryJudge(allIdeas, judgeModel, apiKeys, temperature);
         setJudgeResponse(judgeResult);
@@ -218,10 +215,33 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background flex">
-      {/* Background effects */}
+      {/* Animated background mesh */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-accent/5 rounded-full blur-3xl" />
+        <div className="mesh-bg absolute inset-0" />
+        <motion.div 
+          className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-primary/10 rounded-full blur-[120px]"
+          animate={{ 
+            x: [0, 100, 0],
+            y: [0, 50, 0],
+          }}
+          transition={{ duration: 20, repeat: Infinity, ease: 'easeInOut' }}
+        />
+        <motion.div 
+          className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-accent/10 rounded-full blur-[100px]"
+          animate={{ 
+            x: [0, -80, 0],
+            y: [0, -60, 0],
+          }}
+          transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
+        />
+        <motion.div 
+          className="absolute top-[30%] right-[20%] w-[400px] h-[400px] bg-warning/5 rounded-full blur-[80px]"
+          animate={{ 
+            scale: [1, 1.2, 1],
+            opacity: [0.3, 0.5, 0.3],
+          }}
+          transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+        />
       </div>
 
       <Sidebar
@@ -239,12 +259,17 @@ const Index = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <Header />
 
-        <main className="flex-1 p-6 overflow-y-auto">
-          <div className="max-w-4xl mx-auto space-y-6">
+        <main className="flex-1 p-6 md:p-8 overflow-y-auto">
+          <div className="max-w-4xl mx-auto space-y-8">
             {/* Mode Toggle */}
-            <div className="flex justify-center">
+            <motion.div 
+              className="flex justify-center"
+              initial={{ y: -20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.1 }}
+            >
               <ModeToggle mode={mode} onChange={setMode} />
-            </div>
+            </motion.div>
 
             <QueryInput
               onSubmit={handleSubmit}
@@ -260,9 +285,9 @@ const Index = () => {
                   {isLoading && !hasDebateResults && (
                     <motion.div
                       key="skeleton"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -20 }}
                     >
                       <LoadingSkeleton />
                     </motion.div>
@@ -271,22 +296,24 @@ const Index = () => {
                   {hasDebateResults && (
                     <motion.div
                       key="results"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="space-y-6"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="space-y-8"
                     >
                       <AggregatedResult responses={completedResponses} />
 
                       <div className="flex items-center justify-between">
-                        <h2 className="text-lg font-semibold flex items-center gap-2">
-                          <Sparkles className="h-5 w-5 text-primary" />
+                        <h2 className="text-lg font-bold flex items-center gap-2">
+                          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                            <Sparkles className="h-4 w-4 text-primary" />
+                          </div>
                           Individual Responses
                         </h2>
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={handleCopyAll}
-                          className="gap-2"
+                          className="gap-2 rounded-xl"
                         >
                           {copiedAll ? (
                             <Check className="h-4 w-4 text-success" />
@@ -298,12 +325,18 @@ const Index = () => {
                       </div>
 
                       <div className="space-y-4">
-                        {responses.map((response) => (
-                          <ModelResultCard
+                        {responses.map((response, index) => (
+                          <motion.div
                             key={response.modelId}
-                            response={response}
-                            streamingText={streamingTexts[response.modelId]}
-                          />
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.1 }}
+                          >
+                            <ModelResultCard
+                              response={response}
+                              streamingText={streamingTexts[response.modelId]}
+                            />
+                          </motion.div>
                         ))}
                       </div>
 
@@ -315,13 +348,18 @@ const Index = () => {
                     <motion.div
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="text-center py-16"
+                      className="text-center py-20"
                     >
-                      <div className="inline-flex items-center justify-center h-20 w-20 rounded-2xl bg-primary/10 mb-4">
-                        <Sparkles className="h-10 w-10 text-primary animate-pulse" />
-                      </div>
-                      <h3 className="text-xl font-semibold mb-2">Ready to Debate</h3>
-                      <p className="text-muted-foreground max-w-md mx-auto">
+                      <motion.div 
+                        className="relative inline-flex items-center justify-center h-24 w-24 rounded-3xl bg-gradient-to-br from-primary/20 to-accent/20 mb-6"
+                        animate={{ y: [0, -10, 0] }}
+                        transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+                      >
+                        <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-primary to-accent opacity-20 blur-xl" />
+                        <Rocket className="h-12 w-12 text-primary relative" />
+                      </motion.div>
+                      <h3 className="text-2xl font-bold mb-3 gradient-text">Ready to Debate</h3>
+                      <p className="text-muted-foreground max-w-md mx-auto text-base">
                         Select your models, configure API keys, and enter a query to start comparing AI responses.
                       </p>
                     </motion.div>
@@ -335,9 +373,9 @@ const Index = () => {
                   {isLoading && !hasIdeasResults && (
                     <motion.div
                       key="ideas-skeleton"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -20 }}
                     >
                       <LoadingSkeleton />
                     </motion.div>
@@ -346,26 +384,32 @@ const Index = () => {
                   {hasIdeasResults && (
                     <motion.div
                       key="ideas-results"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="space-y-6"
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="space-y-8"
                     >
-                      {/* Ideas per model */}
                       <div className="space-y-4">
-                        <h2 className="text-lg font-semibold flex items-center gap-2">
-                          <Lightbulb className="h-5 w-5 text-warning" />
+                        <h2 className="text-lg font-bold flex items-center gap-2">
+                          <div className="h-8 w-8 rounded-lg bg-warning/10 flex items-center justify-center">
+                            <Lightbulb className="h-4 w-4 text-warning" />
+                          </div>
                           Ideas by Model
                         </h2>
-                        {ideasResponses.map((response) => (
-                          <IdeasModelCard
+                        {ideasResponses.map((response, index) => (
+                          <motion.div
                             key={response.modelId}
-                            response={response}
-                            streamingText={streamingTexts[response.modelId]}
-                          />
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.1 }}
+                          >
+                            <IdeasModelCard
+                              response={response}
+                              streamingText={streamingTexts[response.modelId]}
+                            />
+                          </motion.div>
                         ))}
                       </div>
 
-                      {/* Judge results */}
                       <TopIdeasTable
                         topIdeas={judgeResponse?.top_ideas || []}
                         hybridIdeas={judgeResponse?.ideas_hibridas || []}
@@ -378,13 +422,18 @@ const Index = () => {
                     <motion.div
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="text-center py-16"
+                      className="text-center py-20"
                     >
-                      <div className="inline-flex items-center justify-center h-20 w-20 rounded-2xl bg-warning/10 mb-4">
-                        <Lightbulb className="h-10 w-10 text-warning animate-pulse" />
-                      </div>
-                      <h3 className="text-xl font-semibold mb-2">Ideas Mode</h3>
-                      <p className="text-muted-foreground max-w-md mx-auto">
+                      <motion.div 
+                        className="relative inline-flex items-center justify-center h-24 w-24 rounded-3xl bg-gradient-to-br from-warning/20 to-primary/20 mb-6"
+                        animate={{ rotate: [0, 5, -5, 0] }}
+                        transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                      >
+                        <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-warning to-primary opacity-20 blur-xl" />
+                        <Lightbulb className="h-12 w-12 text-warning relative" />
+                      </motion.div>
+                      <h3 className="text-2xl font-bold mb-3 gradient-text-warm">Ideas Mode</h3>
+                      <p className="text-muted-foreground max-w-md mx-auto text-base">
                         Generate creative ideas from multiple AI models and let a judge rank the best ones.
                       </p>
                     </motion.div>
