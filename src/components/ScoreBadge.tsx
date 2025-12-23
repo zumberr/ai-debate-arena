@@ -7,10 +7,10 @@ interface ScoreBadgeProps {
 }
 
 export function ScoreBadge({ score, size = 'md', label }: ScoreBadgeProps) {
-  const getScoreColor = () => {
-    if (score >= 8) return 'bg-score-high text-score-high';
-    if (score >= 5) return 'bg-score-medium text-score-medium';
-    return 'bg-score-low text-score-low';
+  const getScoreStyles = () => {
+    if (score >= 8) return { bg: 'bg-score-high/20', text: 'text-score-high' };
+    if (score >= 5) return { bg: 'bg-score-medium/20', text: 'text-score-medium' };
+    return { bg: 'bg-score-low/20', text: 'text-score-low' };
   };
 
   const sizeClasses = {
@@ -19,11 +19,13 @@ export function ScoreBadge({ score, size = 'md', label }: ScoreBadgeProps) {
     lg: 'text-base px-3 py-1.5',
   };
 
+  const styles = getScoreStyles();
+
   return (
     <motion.span
       initial={{ scale: 0 }}
       animate={{ scale: 1 }}
-      className={`inline-flex items-center gap-1 rounded-full font-bold ${sizeClasses[size]} bg-opacity-20 ${getScoreColor()}`}
+      className={`inline-flex items-center gap-1 rounded-full font-bold ${sizeClasses[size]} ${styles.bg} ${styles.text}`}
     >
       {label && <span className="text-muted-foreground font-normal mr-1">{label}:</span>}
       <span>{score}</span>
