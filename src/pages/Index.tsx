@@ -268,42 +268,49 @@ const Index = () => {
                     value={apiKeys.openai}
                     onChange={(v) => handleApiKeyChange('openai', v)}
                     placeholder="sk-..."
+                    infoUrl="https://platform.openai.com/api-keys"
                   />
                   <ApiKeyInput
                     label="Anthropic"
                     value={apiKeys.anthropic}
                     onChange={(v) => handleApiKeyChange('anthropic', v)}
                     placeholder="sk-ant-..."
+                    infoUrl="https://console.anthropic.com/settings/keys"
                   />
                   <ApiKeyInput
                     label="xAI"
                     value={apiKeys.xai}
                     onChange={(v) => handleApiKeyChange('xai', v)}
                     placeholder="xai-..."
+                    infoUrl="https://console.x.ai/"
                   />
                   <ApiKeyInput
                     label="Cerebras"
                     value={apiKeys.cerebras}
                     onChange={(v) => handleApiKeyChange('cerebras', v)}
                     placeholder="csk-..."
+                    infoUrl="https://cloud.cerebras.ai/"
                   />
                   <ApiKeyInput
                     label="Groq"
                     value={apiKeys.groq}
                     onChange={(v) => handleApiKeyChange('groq', v)}
                     placeholder="gsk_..."
+                    infoUrl="https://console.groq.com/keys"
                   />
                   <ApiKeyInput
                     label="ModelScope"
                     value={apiKeys.modelscope}
                     onChange={(v) => handleApiKeyChange('modelscope', v)}
                     placeholder="sk-..."
+                    infoUrl="https://modelscope.cn/my/myaccesstoken"
                   />
                   <ApiKeyInput
                     label="Nexus"
                     value={apiKeys.nexus}
                     onChange={(v) => handleApiKeyChange('nexus', v)}
                     placeholder="sk_..."
+                    infoUrl="https://nexus.erikbjare.se/"
                   />
                 </div>
                 <TemperatureSlider value={temperature} onChange={setTemperature} />
