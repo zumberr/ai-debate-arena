@@ -47,13 +47,11 @@ const Index = () => {
   const [query, setQuery] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Debate mode state
   const [isLoading, setIsLoading] = useState(false);
   const [responses, setResponses] = useState<ModelResponse[]>([]);
   const [streamingTexts, setStreamingTexts] = useState<Record<string, string>>({});
   const [copiedAll, setCopiedAll] = useState(false);
 
-  // Ideas mode state
   const [ideasResponses, setIdeasResponses] = useState<ModelIdeasResponse[]>([]);
   const [judgeResponse, setJudgeResponse] = useState<JudgeResponse | null>(null);
   const [isJudging, setIsJudging] = useState(false);
@@ -68,7 +66,6 @@ const Index = () => {
     );
   };
 
-  // Auto-resize textarea
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
@@ -76,7 +73,6 @@ const Index = () => {
     }
   }, [query]);
 
-  // Debate Mode Handler
   const handleDebateSubmit = useCallback(async () => {
     if (!query.trim() || selectedModels.length === 0) {
       if (selectedModels.length === 0) toast.error("Select at least one model");
@@ -122,7 +118,6 @@ const Index = () => {
     }
   }, [query, selectedModels, apiKeys, temperature]);
 
-  // Ideas Mode Handler
   const handleIdeasSubmit = useCallback(async () => {
     if (!query.trim() || selectedModels.length === 0) {
       if (selectedModels.length === 0) toast.error("Select at least one model");
