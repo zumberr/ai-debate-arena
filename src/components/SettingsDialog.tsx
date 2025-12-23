@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Settings, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ApiKeyInput } from './ApiKeyInput';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -14,15 +14,24 @@ interface SettingsDialogProps {
   onApiKeyChange: (provider: keyof ApiKeys, value: string) => void;
   selectedModels: ModelId[];
   onToggleModel: (modelId: ModelId) => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function SettingsDialog({ 
   apiKeys, 
   onApiKeyChange, 
   selectedModels, 
-  onToggleModel 
+  onToggleModel,
+  open,
+  onOpenChange
 }: SettingsDialogProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
   const [expandedProviders, setExpandedProviders] = useState<Record<string, boolean>>({});
+
+  const isControlled = open !== undefined;
+  const isOpen = isControlled ? open : internalOpen;
+  const setIsOpen = isControlled ? (onOpenChange || (() => {})) : setInternalOpen;
 
   const toggleProvider = (provider: string) => {
     setExpandedProviders(prev => ({ ...prev, [provider]: !prev[provider] }));
@@ -65,20 +74,25 @@ export function SettingsDialog({
   ];
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:text-foreground w-full justify-start">
-          <Settings className="h-4 w-4" />
-          More Providers
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Settings className="h-5 w-5 text-primary" />
-            Extended API Providers
-          </DialogTitle>
-        </DialogHeader>
+    <>
+      <Button 
+        variant="ghost" 
+        size="sm" 
+        onClick={() => setIsOpen(true)}
+        className="gap-2 text-muted-foreground hover:text-foreground w-full justify-start"
+      >
+        <Settings className="h-4 w-4" />
+        More Providers
+      </Button>
+      
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5 text-primary" />
+              Extended API Providers
+            </DialogTitle>
+          </DialogHeader>
 
         <ScrollArea className="flex-1 pr-4">
           <div className="space-y-4">
@@ -298,5 +312,6 @@ export function SettingsDialog({
         </div>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
