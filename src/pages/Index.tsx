@@ -282,6 +282,24 @@ const Index = () => {
                     placeholder="xai-..."
                   />
                   <ApiKeyInput
+                    label="Cerebras"
+                    value={apiKeys.cerebras}
+                    onChange={(v) => handleApiKeyChange('cerebras', v)}
+                    placeholder="csk-..."
+                  />
+                  <ApiKeyInput
+                    label="Groq"
+                    value={apiKeys.groq}
+                    onChange={(v) => handleApiKeyChange('groq', v)}
+                    placeholder="gsk_..."
+                  />
+                  <ApiKeyInput
+                    label="ModelScope"
+                    value={apiKeys.modelscope}
+                    onChange={(v) => handleApiKeyChange('modelscope', v)}
+                    placeholder="sk-..."
+                  />
+                  <ApiKeyInput
                     label="Nexus"
                     value={apiKeys.nexus}
                     onChange={(v) => handleApiKeyChange('nexus', v)}
