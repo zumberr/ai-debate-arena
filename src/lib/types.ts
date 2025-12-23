@@ -160,8 +160,8 @@ export const GROQ_MODELS: ModelConfig[] = [
 
 // ModelScope models
 export const MODELSCOPE_MODELS: ModelConfig[] = [
-  { id: 'modelscope-qwen', name: 'Qwen Turbo', provider: 'modelscope', color: '#6366f1', icon: '🔬', requiresKey: true, apiModel: 'qwen-turbo' },
-  { id: 'modelscope-mimo', name: 'MiMo-V2-Flash', provider: 'modelscope', color: '#6366f1', icon: '🔬', requiresKey: true, apiModel: 'MiMo-V2-Flash' },
+  { id: 'modelscope-qwen', name: 'Qwen Turbo', provider: 'modelscope', color: '#6366f1', icon: '🔬', requiresKey: true, apiModel: 'Qwen/Qwen-Turbo' },
+  { id: 'modelscope-mimo', name: 'MiMo-V2-Flash', provider: 'modelscope', color: '#6366f1', icon: '🔬', requiresKey: true, apiModel: 'XiaomiMiMo/MiMo-V2-Flash' },
 ];
 
 // Gemini REST (no key needed)
