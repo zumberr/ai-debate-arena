@@ -1,4 +1,4 @@
-import { ModelId, ModelResponse, ApiKeys } from './types';
+import { ModelId, ModelResponse, ApiKeys, ModelIdeasResponse, IdeaItem, JudgeResponse, ALL_MODELS } from './types';
 
 const SYSTEM_PROMPT = `Eres un experto analista. Responde de manera clara y estructurada.
 IMPORTANTE: Tu respuesta DEBE ser un JSON válido con esta estructura exacta:
@@ -9,12 +9,62 @@ IMPORTANTE: Tu respuesta DEBE ser un JSON válido con esta estructura exacta:
   "ideas": ["idea 1", "idea 2", "idea 3"]
 }`;
 
+const IDEAS_SYSTEM_PROMPT = `Eres un experto en brainstorming y generación de ideas creativas.
+IMPORTANTE: Tu respuesta DEBE ser un JSON válido con esta estructura exacta:
+{
+  "modelo": "tu nombre de modelo",
+  "ideas": [
+    {
+      "titulo": "Título corto y descriptivo de la idea",
+      "descripcion": "Descripción de 1-3 frases explicando la idea",
+      "score_modelo": número del 1 al 10 indicando qué tan buena crees que es esta idea
+    }
+  ],
+  "comentarios_generales": "Feedback global sobre las ideas generadas"
+}
+Genera entre 5 y 10 ideas únicas, creativas y bien pensadas.`;
+
+const JUDGE_SYSTEM_PROMPT = `Eres un juez experto que evalúa y selecciona las mejores ideas.
+Analiza todas las ideas proporcionadas y devuelve SOLO las 10 mejores en formato JSON estricto:
+{
+  "top_ideas": [
+    {
+      "titulo": "título de la idea",
+      "descripcion": "descripción de la idea",
+      "fuente": "nombre del modelo que la generó",
+      "score_modelo": número original del modelo,
+      "score_juez": número del 1 al 10 (tu evaluación),
+      "motivo": "por qué esta idea es buena"
+    }
+  ],
+  "ideas_hibridas": [
+    {
+      "titulo": "Idea nueva que combina 2 o más ideas",
+      "descripcion": "Explica cómo se combinan las ideas"
+    }
+  ]
+}
+Ordena las top_ideas por score_juez de mayor a menor. Genera 2-3 ideas híbridas combinando las mejores.`;
+
+// Helper to get model name for nexus
+function getNexusModelName(modelId: ModelId): string {
+  switch (modelId) {
+    case 'nexus-gemini': return 'gemini-2.5-flash';
+    case 'nexus-gpt4': return 'gpt-4';
+    case 'nexus-claude': return 'claude-opus-4-5-20251101';
+    case 'nexus-deepseek': return 'deepseek-r1';
+    case 'nexus-llama': return 'llama-3.3-70b-instruct';
+    default: return 'gemini-2.5-flash';
+  }
+}
+
 export async function queryOpenAI(
   query: string,
   apiKey: string,
   temperature: number,
+  systemPrompt: string = SYSTEM_PROMPT,
   onStream?: (text: string) => void
-): Promise<Partial<ModelResponse>> {
+): Promise<string> {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -24,8 +74,8 @@ export async function queryOpenAI(
     body: JSON.stringify({
       model: 'gpt-4o-mini',
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: `Query: ${query}` }
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: query }
       ],
       temperature,
       stream: true,
@@ -43,8 +93,9 @@ export async function queryAnthropic(
   query: string,
   apiKey: string,
   temperature: number,
+  systemPrompt: string = SYSTEM_PROMPT,
   onStream?: (text: string) => void
-): Promise<Partial<ModelResponse>> {
+): Promise<string> {
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -57,7 +108,7 @@ export async function queryAnthropic(
       model: 'claude-3-5-sonnet-20241022',
       max_tokens: 2048,
       messages: [
-        { role: 'user', content: `${SYSTEM_PROMPT}\n\nQuery: ${query}` }
+        { role: 'user', content: `${systemPrompt}\n\nQuery: ${query}` }
       ],
       stream: true,
     }),
@@ -74,8 +125,9 @@ export async function queryXAI(
   query: string,
   apiKey: string,
   temperature: number,
+  systemPrompt: string = SYSTEM_PROMPT,
   onStream?: (text: string) => void
-): Promise<Partial<ModelResponse>> {
+): Promise<string> {
   const response = await fetch('https://api.x.ai/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -85,8 +137,8 @@ export async function queryXAI(
     body: JSON.stringify({
       model: 'grok-beta',
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: `Query: ${query}` }
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: query }
       ],
       temperature,
       stream: true,
@@ -103,8 +155,9 @@ export async function queryXAI(
 export async function queryOllama(
   query: string,
   temperature: number,
+  systemPrompt: string = SYSTEM_PROMPT,
   onStream?: (text: string) => void
-): Promise<Partial<ModelResponse>> {
+): Promise<string> {
   const response = await fetch('http://localhost:11434/api/chat', {
     method: 'POST',
     headers: {
@@ -113,8 +166,8 @@ export async function queryOllama(
     body: JSON.stringify({
       model: 'llama3.2',
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: `Query: ${query}` }
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: query }
       ],
       stream: true,
       options: { temperature },
@@ -128,10 +181,161 @@ export async function queryOllama(
   return streamOllamaResponse(response, onStream);
 }
 
+export async function queryCerebras(
+  query: string,
+  apiKey: string,
+  temperature: number,
+  systemPrompt: string = SYSTEM_PROMPT,
+  onStream?: (text: string) => void
+): Promise<string> {
+  const response = await fetch('https://api.cerebras.ai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'llama3.1-8b',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: query }
+      ],
+      temperature,
+      stream: true,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Cerebras API error: ${response.status}`);
+  }
+
+  return streamResponse(response, onStream);
+}
+
+export async function queryGroq(
+  query: string,
+  apiKey: string,
+  temperature: number,
+  systemPrompt: string = SYSTEM_PROMPT,
+  onStream?: (text: string) => void
+): Promise<string> {
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'mixtral-8x7b-32768',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: query }
+      ],
+      temperature,
+      stream: true,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Groq API error: ${response.status}`);
+  }
+
+  return streamResponse(response, onStream);
+}
+
+export async function queryModelScope(
+  query: string,
+  apiKey: string,
+  temperature: number,
+  systemPrompt: string = SYSTEM_PROMPT,
+  onStream?: (text: string) => void
+): Promise<string> {
+  const response = await fetch('https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'qwen-turbo',
+      input: {
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: query }
+        ]
+      },
+      parameters: { temperature },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`ModelScope API error: ${response.status}`);
+  }
+
+  const data = await response.json();
+  const text = data.output?.text || JSON.stringify(data);
+  onStream?.(text);
+  return text;
+}
+
+export async function queryGeminiRest(
+  query: string,
+  systemPrompt: string = SYSTEM_PROMPT,
+  onStream?: (text: string) => void
+): Promise<string> {
+  const response = await fetch('https://gemini-rest.vercel.app/api/ai', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      prompt: `${systemPrompt}\n\nQuery: ${query}`,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gemini REST API error: ${response.status}`);
+  }
+
+  const data = await response.json();
+  const text = data.response || data.text || JSON.stringify(data);
+  onStream?.(text);
+  return text;
+}
+
+export async function queryNexus(
+  query: string,
+  apiKey: string,
+  model: string,
+  systemPrompt: string = SYSTEM_PROMPT,
+  onStream?: (text: string) => void
+): Promise<string> {
+  const response = await fetch('https://nexus.drexus.xyz/v1/text/generate', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model,
+      prompt: `${systemPrompt}\n\nQuery: ${query}`,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Nexus API error: ${response.status}`);
+  }
+
+  const data = await response.json();
+  const text = data.response || data.text || data.content || JSON.stringify(data);
+  onStream?.(text);
+  return text;
+}
+
 async function streamResponse(
   response: Response,
   onStream?: (text: string) => void
-): Promise<Partial<ModelResponse>> {
+): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('No response body');
 
@@ -162,13 +366,13 @@ async function streamResponse(
     }
   }
 
-  return parseModelResponse(fullText);
+  return fullText;
 }
 
 async function streamAnthropicResponse(
   response: Response,
   onStream?: (text: string) => void
-): Promise<Partial<ModelResponse>> {
+): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('No response body');
 
@@ -199,13 +403,13 @@ async function streamAnthropicResponse(
     }
   }
 
-  return parseModelResponse(fullText);
+  return fullText;
 }
 
 async function streamOllamaResponse(
   response: Response,
   onStream?: (text: string) => void
-): Promise<Partial<ModelResponse>> {
+): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('No response body');
 
@@ -233,7 +437,7 @@ async function streamOllamaResponse(
     }
   }
 
-  return parseModelResponse(fullText);
+  return fullText;
 }
 
 function parseModelResponse(text: string): Partial<ModelResponse> {
@@ -261,6 +465,93 @@ function parseModelResponse(text: string): Partial<ModelResponse> {
   };
 }
 
+function parseIdeasResponse(text: string, modelId: ModelId): Partial<ModelIdeasResponse> {
+  const modelConfig = ALL_MODELS.find(m => m.id === modelId);
+  try {
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      return {
+        modelo: parsed.modelo || modelConfig?.name || modelId,
+        ideas: Array.isArray(parsed.ideas) ? parsed.ideas.map((idea: any) => ({
+          titulo: idea.titulo || 'Sin título',
+          descripcion: idea.descripcion || '',
+          score_modelo: Math.min(10, Math.max(1, parseInt(idea.score_modelo) || 5)),
+        })) : [],
+        comentarios_generales: parsed.comentarios_generales || '',
+      };
+    }
+  } catch (e) {
+    // If parsing fails
+  }
+
+  return {
+    modelo: modelConfig?.name || modelId,
+    ideas: [],
+    comentarios_generales: 'Error parsing response',
+  };
+}
+
+function parseJudgeResponse(text: string): JudgeResponse {
+  try {
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      return {
+        top_ideas: Array.isArray(parsed.top_ideas) ? parsed.top_ideas : [],
+        ideas_hibridas: Array.isArray(parsed.ideas_hibridas) ? parsed.ideas_hibridas : [],
+      };
+    }
+  } catch (e) {
+    // If parsing fails
+  }
+
+  return { top_ideas: [], ideas_hibridas: [] };
+}
+
+async function queryModelRaw(
+  modelId: ModelId,
+  query: string,
+  apiKeys: ApiKeys,
+  temperature: number,
+  systemPrompt: string,
+  onStream?: (text: string) => void
+): Promise<string> {
+  switch (modelId) {
+    case 'gpt-4o-mini':
+      if (!apiKeys.openai) throw new Error('OpenAI API key required');
+      return queryOpenAI(query, apiKeys.openai, temperature, systemPrompt, onStream);
+    case 'claude-3.5-sonnet':
+      if (!apiKeys.anthropic) throw new Error('Anthropic API key required');
+      return queryAnthropic(query, apiKeys.anthropic, temperature, systemPrompt, onStream);
+    case 'grok-beta':
+      if (!apiKeys.xai) throw new Error('xAI API key required');
+      return queryXAI(query, apiKeys.xai, temperature, systemPrompt, onStream);
+    case 'ollama-local':
+      return queryOllama(query, temperature, systemPrompt, onStream);
+    case 'cerebras-llama':
+      if (!apiKeys.cerebras) throw new Error('Cerebras API key required');
+      return queryCerebras(query, apiKeys.cerebras, temperature, systemPrompt, onStream);
+    case 'groq-mixtral':
+      if (!apiKeys.groq) throw new Error('Groq API key required');
+      return queryGroq(query, apiKeys.groq, temperature, systemPrompt, onStream);
+    case 'modelscope-qwen':
+      if (!apiKeys.modelscope) throw new Error('ModelScope API key required');
+      return queryModelScope(query, apiKeys.modelscope, temperature, systemPrompt, onStream);
+    case 'gemini-rest':
+      return queryGeminiRest(query, systemPrompt, onStream);
+    case 'nexus-gemini':
+    case 'nexus-gpt4':
+    case 'nexus-claude':
+    case 'nexus-deepseek':
+    case 'nexus-llama':
+      if (!apiKeys.nexus) throw new Error('Nexus API key required');
+      return queryNexus(query, apiKeys.nexus, getNexusModelName(modelId), systemPrompt, onStream);
+    default:
+      throw new Error('Unknown model');
+  }
+}
+
 export async function queryModel(
   modelId: ModelId,
   query: string,
@@ -269,27 +560,8 @@ export async function queryModel(
   onStream?: (text: string) => void
 ): Promise<ModelResponse> {
   try {
-    let result: Partial<ModelResponse>;
-
-    switch (modelId) {
-      case 'gpt-4o-mini':
-        if (!apiKeys.openai) throw new Error('OpenAI API key required');
-        result = await queryOpenAI(query, apiKeys.openai, temperature, onStream);
-        break;
-      case 'claude-3.5-sonnet':
-        if (!apiKeys.anthropic) throw new Error('Anthropic API key required');
-        result = await queryAnthropic(query, apiKeys.anthropic, temperature, onStream);
-        break;
-      case 'grok-beta':
-        if (!apiKeys.xai) throw new Error('xAI API key required');
-        result = await queryXAI(query, apiKeys.xai, temperature, onStream);
-        break;
-      case 'ollama-local':
-        result = await queryOllama(query, temperature, onStream);
-        break;
-      default:
-        throw new Error('Unknown model');
-    }
+    const text = await queryModelRaw(modelId, `Query: ${query}`, apiKeys, temperature, SYSTEM_PROMPT, onStream);
+    const result = parseModelResponse(text);
 
     return {
       modelId,
@@ -307,5 +579,54 @@ export async function queryModel(
       ideas: [],
       error: error instanceof Error ? error.message : 'Unknown error',
     };
+  }
+}
+
+export async function queryModelForIdeas(
+  modelId: ModelId,
+  query: string,
+  apiKeys: ApiKeys,
+  temperature: number,
+  onStream?: (text: string) => void
+): Promise<ModelIdeasResponse> {
+  try {
+    const text = await queryModelRaw(modelId, query, apiKeys, temperature, IDEAS_SYSTEM_PROMPT, onStream);
+    const result = parseIdeasResponse(text, modelId);
+
+    return {
+      modelId,
+      modelo: result.modelo || modelId,
+      ideas: result.ideas || [],
+      comentarios_generales: result.comentarios_generales || '',
+    };
+  } catch (error) {
+    return {
+      modelId,
+      modelo: modelId,
+      ideas: [],
+      comentarios_generales: '',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
+}
+
+export async function queryJudge(
+  allIdeas: Array<{ titulo: string; descripcion: string; fuente: string; score_modelo: number }>,
+  judgeModelId: ModelId,
+  apiKeys: ApiKeys,
+  temperature: number
+): Promise<JudgeResponse> {
+  const ideasText = allIdeas.map((idea, i) => 
+    `${i + 1}. Título: ${idea.titulo}\n   Descripción: ${idea.descripcion}\n   Fuente: ${idea.fuente}\n   Score: ${idea.score_modelo}/10`
+  ).join('\n\n');
+
+  const query = `Aquí tienes una lista de ideas con título, descripción, fuente y score del modelo:\n\n${ideasText}`;
+
+  try {
+    const text = await queryModelRaw(judgeModelId, query, apiKeys, temperature, JUDGE_SYSTEM_PROMPT);
+    return parseJudgeResponse(text);
+  } catch (error) {
+    console.error('Judge query error:', error);
+    return { top_ideas: [], ideas_hibridas: [] };
   }
 }
