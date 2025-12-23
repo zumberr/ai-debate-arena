@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Settings, ChevronDown, ChevronUp, ExternalLink, Search } from 'lucide-react';
+import { Settings, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { ApiKeyInput } from './ApiKeyInput';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -24,16 +23,10 @@ export function SettingsDialog({
   onToggleModel 
 }: SettingsDialogProps) {
   const [expandedProviders, setExpandedProviders] = useState<Record<string, boolean>>({});
-  const [nexusSearch, setNexusSearch] = useState('');
 
   const toggleProvider = (provider: string) => {
     setExpandedProviders(prev => ({ ...prev, [provider]: !prev[provider] }));
   };
-
-  const filteredNexusModels = NEXUS_MODELS.filter(model => 
-    model.name.toLowerCase().includes(nexusSearch.toLowerCase()) ||
-    model.tags?.some(tag => tag.toLowerCase().includes(nexusSearch.toLowerCase()))
-  );
 
   const providers = [
     {
@@ -183,7 +176,7 @@ export function SettingsDialog({
               </div>
             ))}
 
-            {/* Nexus - Con lista directa y scroll visible */}
+            {/* Nexus - Lista directa sin búsqueda */}
             <div className="border border-border/50 rounded-lg overflow-hidden">
               <button
                 onClick={() => toggleProvider('nexus')}
@@ -192,11 +185,11 @@ export function SettingsDialog({
                 <div className="text-left">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">Nexus</span>
-                    <span className="text-xs bg-accent/20 text-accent px-2 py-0.5 rounded-full">
+                    <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
                       {NEXUS_MODELS.length} models
                     </span>
                     {selectedModels.filter(id => id.startsWith('nexus-')).length > 0 && (
-                      <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full">
+                      <span className="text-xs bg-success/20 text-success px-2 py-0.5 rounded-full">
                         {selectedModels.filter(id => id.startsWith('nexus-')).length} selected
                       </span>
                     )}
@@ -237,63 +230,48 @@ export function SettingsDialog({
 
                       <Separator className="bg-border/30" />
 
-                      {/* Search opcional - colapsado */}
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          placeholder="Filter models..."
-                          value={nexusSearch}
-                          onChange={(e) => setNexusSearch(e.target.value)}
-                          className="pl-9 bg-secondary/30 h-8 text-sm"
-                        />
-                      </div>
-
-                      {/* Lista directa con scroll visible - agrupada por proveedor */}
-                      <div className="h-[400px] overflow-y-auto border rounded-lg bg-secondary/10 scrollbar-thin scrollbar-thumb-primary/30 scrollbar-track-secondary/20">
-                        {/* Agrupar modelos por tags */}
+                      {/* Lista directa de TODOS los modelos - sin búsqueda */}
+                      <ScrollArea className="h-[400px]">
                         {(() => {
-                          const groups: Record<string, typeof filteredNexusModels> = {};
-                          filteredNexusModels.forEach(model => {
+                          const groups: Record<string, typeof NEXUS_MODELS> = {};
+                          NEXUS_MODELS.forEach(model => {
                             const group = model.tags?.[0] || 'Other';
                             if (!groups[group]) groups[group] = [];
                             groups[group].push(model);
                           });
                           
                           return Object.entries(groups).map(([groupName, models]) => (
-                            <div key={groupName}>
-                              <div className="px-3 py-1.5 bg-secondary/60 sticky top-0 z-10 border-b border-border/30">
-                                <span className="text-xs font-semibold text-foreground/80">{groupName}</span>
+                            <div key={groupName} className="mb-3">
+                              <div className="px-2 py-1.5 bg-secondary/40 rounded-md mb-1">
+                                <span className="text-xs font-medium">{groupName}</span>
                                 <span className="text-xs text-muted-foreground ml-2">({models.length})</span>
                               </div>
-                              <div className="p-2 space-y-1">
+                              <div className="space-y-1">
                                 {models.map((model) => {
                                   const isSelected = selectedModels.includes(model.id);
                                   return (
                                     <div
                                       key={model.id}
                                       onClick={() => onToggleModel(model.id)}
-                                      className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-all ${
+                                      className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-colors ${
                                         isSelected
-                                          ? 'bg-primary/15 border border-primary/40'
-                                          : 'bg-background/50 border border-transparent hover:bg-secondary/50'
+                                          ? 'bg-primary/10 border border-primary/30'
+                                          : 'hover:bg-secondary/50 border border-transparent'
                                       }`}
                                     >
                                       <Checkbox
                                         checked={isSelected}
                                         onCheckedChange={() => onToggleModel(model.id)}
-                                        className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                                       />
                                       <div 
-                                        className="h-2.5 w-2.5 rounded-full flex-shrink-0"
+                                        className="h-2 w-2 rounded-full flex-shrink-0"
                                         style={{ backgroundColor: model.color }}
                                       />
-                                      <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-medium truncate">{model.name}</p>
-                                      </div>
+                                      <span className="text-sm flex-1">{model.name}</span>
                                       {model.tags?.slice(1).map(tag => (
                                         <span 
                                           key={tag} 
-                                          className="text-[10px] bg-secondary/70 px-1.5 py-0.5 rounded text-muted-foreground"
+                                          className="text-[10px] bg-secondary px-1.5 py-0.5 rounded text-muted-foreground"
                                         >
                                           {tag}
                                         </span>
@@ -305,7 +283,7 @@ export function SettingsDialog({
                             </div>
                           ));
                         })()}
-                      </div>
+                      </ScrollArea>
                     </div>
                   </motion.div>
                 )}
