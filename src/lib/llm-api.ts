@@ -278,26 +278,54 @@ export async function queryModelScope(
 export async function queryGeminiRest(
   query: string,
   systemPrompt: string = SYSTEM_PROMPT,
-  onStream?: (text: string) => void
+  onStream?: (text: string) => void,
+  sessionId: string = 'llm-debate-default'
 ): Promise<string> {
-  const response = await fetch('https://gemini-rest.vercel.app/api/ai', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      prompt: `${systemPrompt}\n\nQuery: ${query}`,
-    }),
-  });
+  // Usar el endpoint /api/chat con sessionId para mantener contexto
+  const fullMessage = `${systemPrompt}\n\nUsuario: ${query}`;
+  
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 45000);
 
-  if (!response.ok) {
-    throw new Error(`Gemini REST API error: ${response.status}`);
+  try {
+    const response = await fetch('https://gemini-rest.vercel.app/api/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message: fullMessage,
+        sessionId: sessionId
+      }),
+      signal: controller.signal
+    });
+
+    clearTimeout(timeoutId);
+
+    if (response.status === 429) {
+      throw new Error('Gemini REST rate limit exceeded');
+    }
+
+    if (!response.ok) {
+      throw new Error(`Gemini REST API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const text = data?.response || data?.text || '';
+    
+    if (!text) {
+      throw new Error('No response from Gemini REST');
+    }
+    
+    onStream?.(text);
+    return text;
+  } catch (error) {
+    clearTimeout(timeoutId);
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('Gemini REST timeout (45s)');
+    }
+    throw error;
   }
-
-  const data = await response.json();
-  const text = data.response || data.text || JSON.stringify(data);
-  onStream?.(text);
-  return text;
 }
 
 export async function queryNexus(
@@ -307,26 +335,63 @@ export async function queryNexus(
   systemPrompt: string = SYSTEM_PROMPT,
   onStream?: (text: string) => void
 ): Promise<string> {
-  const response = await fetch('https://nexus.drexus.xyz/v1/text/generate', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      prompt: `${systemPrompt}\n\nQuery: ${query}`,
-    }),
-  });
+  // Construir mensajes en formato correcto para Nexus
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: query }
+  ];
 
-  if (!response.ok) {
-    throw new Error(`Nexus API error: ${response.status}`);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
+
+  try {
+    const response = await fetch('https://nexus.drexus.xyz/v1/text/generate', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.7,
+        max_tokens: 4096,
+        top_p: 1
+      }),
+      signal: controller.signal
+    });
+
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => '');
+      throw new Error(`Nexus API error: ${response.status} - ${errorText.substring(0, 100)}`);
+    }
+
+    const data = await response.json();
+    
+    // Nexus puede devolver la respuesta en diferentes formatos
+    const text = data?.completion 
+      || data?.choices?.[0]?.message?.content 
+      || data?.response?.content
+      || data?.response
+      || data?.text 
+      || data?.content 
+      || '';
+    
+    if (!text) {
+      throw new Error('No response from Nexus');
+    }
+    
+    onStream?.(text);
+    return text;
+  } catch (error) {
+    clearTimeout(timeoutId);
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('Nexus timeout (60s)');
+    }
+    throw error;
   }
-
-  const data = await response.json();
-  const text = data.response || data.text || data.content || JSON.stringify(data);
-  onStream?.(text);
-  return text;
 }
 
 async function streamResponse(
@@ -548,9 +613,10 @@ async function queryModelRaw(
       if (!apiKeys.modelscope) throw new Error('ModelScope API key required');
       return queryModelScope(query, apiKeys.modelscope, temperature, apiModelName, systemPrompt, onStream);
     
-    // Gemini REST (no key)
+    // Gemini REST (no key) - genera un sessionId único
     case 'gemini-rest':
-      return queryGeminiRest(query, systemPrompt, onStream);
+      const sessionId = `llm-debate-${Date.now()}`;
+      return queryGeminiRest(query, systemPrompt, onStream, sessionId);
     
     // All Nexus models
     default:
